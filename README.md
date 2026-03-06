@@ -1,33 +1,105 @@
-This is a [Plasmo extension](https://docs.plasmo.com/) project bootstrapped with [`plasmo init`](https://www.npmjs.com/package/plasmo).
+# fr24-enhanced
 
-## Getting Started
+Browser extension for improving Flightradar24 airport boards.
 
-First, run the development server:
+The extension injects a small filter bar into the airport flight list on `flightradar24.com` and adds a popup UI for managing filter state. It captures FR24's `airport.json` schedule response, builds an aircraft index from it, and uses that data to hide or show rows in the board.
+
+## What it does
+
+- Adds an inline filter bar to the airport board.
+- Filters flights by aircraft type.
+- Filters flights by haul mode:
+  - `short`: non-widebody aircraft
+  - `long`: widebody aircraft
+- Persists filter preferences in extension storage.
+- Lets you manage filters from the popup, including manual aircraft code entry.
+- Supports widebody override lists for cases where the built-in classification is not enough.
+- Stores the last captured `airport.json` payload for debugging.
+
+## Current behavior and scope
+
+- The content script runs on `https://flightradar24.com/*` and `https://www.flightradar24.com/*`.
+- Filtering is currently built around the airport schedule board DOM and the `https://api.flightradar24.com/common/v1/airport.json` response shape.
+- Aircraft haul is inferred from aircraft type, not route distance:
+  - widebody => `long`
+  - non-widebody => `short`
+- Filtering only becomes active when at least one filter is selected (`aircraftTypes` or a non-`any` haul mode).
+- If FR24 changes DOM selectors, CSS classes, or the airport JSON structure, the extension may need updates.
+
+## Development
+
+### Prerequisites
+
+- Node.js 20+
+- `pnpm`
+
+### Install dependencies
+
+```bash
+pnpm install
+```
+
+### Start development build
 
 ```bash
 pnpm dev
-# or
-npm run dev
 ```
 
-Open your browser and load the appropriate development build. For example, if you are developing for the chrome browser, using manifest v3, use: `build/chrome-mv3-dev`.
+Load the unpacked extension from:
 
-You can start editing the popup by modifying `popup.tsx`. It should auto-update as you make changes. To add an options page, simply add a `options.tsx` file to the root of the project, with a react component default exported. Likewise to add a content page, add a `content.ts` file to the root of the project, importing some module and do some logic, then reload the extension on your browser.
+```text
+build/chrome-mv3-dev
+```
 
-For further guidance, [visit our Documentation](https://docs.plasmo.com/)
+Then open an airport page on Flightradar24. The popup and in-page filter bar should reflect the last captured `airport.json` response. If no capture is available yet, open or refresh an airport board page first.
 
-## Making production build
+## Scripts
 
-Run the following:
+```bash
+pnpm dev
+pnpm build
+pnpm package
+pnpm test
+pnpm typecheck
+pnpm format
+pnpm format:check
+```
+
+## Project structure
+
+- `src/content.ts`: content script entrypoint
+- `src/content/`: DOM integration, airport JSON capture, and injected filter UI
+- `src/popup.tsx`: popup entrypoint
+- `src/popup/`: popup React UI for managing filters and inspecting captured data
+- `src/lib/`: storage helpers, filter-state logic, aircraft indexing, and row filtering
+- `src/shared/`: shared constants and small utilities
+
+## Testing
+
+Unit tests cover:
+
+- filter state normalization
+- airport JSON indexing
+- row filtering behavior
+
+Run them with:
+
+```bash
+pnpm test
+```
+
+## Build and package
+
+Create a production build:
 
 ```bash
 pnpm build
-# or
-npm run build
 ```
 
-This should create a production bundle for your extension, ready to be zipped and published to the stores.
+Create a packaged zip:
 
-## Submit to the webstores
+```bash
+pnpm package
+```
 
-The easiest way to deploy your Plasmo extension is to use the built-in [bpp](https://bpp.browser.market) GitHub action. Prior to using this action however, make sure to build your extension and upload the first version to the store to establish the basic credentials. Then, simply follow [this setup instruction](https://docs.plasmo.com/framework/workflows/submit) and you should be on your way for automated submission!
+The repository also includes a GitHub Actions workflow at `.github/workflows/submit.yml` that builds, packages, and submits the Chrome artifact with Plasmo BPP.
